@@ -1,6 +1,6 @@
 # Documentación Técnica Completa del Proyecto Cervezas (Punk API v3)
 
-Este documento contiene la explicación detallada de la arquitectura, estructura de módulos y desglose archivo por archivo del proyecto Android de búsqueda de cervezas.
+Este documento contiene la explicación detallada de la arquitectura, estructura de módulos, casos de uso, batería completa de pruebas (Unitarias, Interfaz de Usuario y End-to-End) y desglose archivo por archivo del proyecto Android de búsqueda de cervezas.
 
 ---
 
@@ -10,9 +10,9 @@ La aplicación está construida siguiendo la guía de **Clean Architecture** est
 
 ```mermaid
 flowchart TD
-    app[":app\nUI (Activities, ViewModels), Retrofit, Hilt"]
-    usecases[":usecases\nGetItemsUseCase, FindItemByIdUseCase"]
-    data[":data\nItemRepository y RemoteDataSource"]
+    app[":app\nUI (Activities, ViewModels), Retrofit, Hilt, UI & E2E Tests"]
+    usecases[":usecases\nGetItemsUseCase, FindItemByIdUseCase & Unit Tests"]
+    data[":data\nItemRepository, RemoteDataSource & Unit Tests"]
     domain[":domain\nItem (Modelo puro de Kotlin)"]
     testShared[":testShared\nDatos simulados para pruebas"]
 
@@ -31,10 +31,11 @@ flowchart TD
 * **El módulo `:data` solo depende de `:domain`**: Define el contrato del origen de datos y el repositorio.
 * **El módulo `:usecases` depende de `:data` y `:domain`**: Define las acciones de negocio.
 * **El módulo `:app` es el punto de entrada (Framework)**: Ensambla la interfaz de usuario, la navegación, Retrofit y los módulos de Hilt.
+* **El módulo `:testShared`**: Comparte datos falsos (*mocks*) entre las distintas capas de pruebas.
 
 ---
 
-## 2. Desglose Archivo por Archivo
+## 2. Desglose Archivo por Archivo y Casos de Uso
 
 ### 2.1 Módulo `:domain` (Modelo de Negocio)
 Ubicación: `domain/src/main/java/com/example/domain/`
@@ -63,12 +64,12 @@ Ubicación: `data/src/main/java/com/example/data/`
 Ubicación: `usecases/src/main/java/com/example/usecases/`
 
 * **`GetItemsUseCase.kt`**
-  * **Qué hace**: Representa la acción de obtener el listado de cervezas, permitiendo pasar un parámetro opcional de consulta (`query`) para filtrar en tiempo real.
-  * **Por qué está aquí**: Mantiene la regla de "un caso de uso por acción", facilitando la reusabilidad y las pruebas unitarias.
+  * **Qué hace**: Caso de uso que encapsula la acción de recuperar la lista de cervezas del sistema, aceptando una búsqueda opcional por nombre (`query`).
+  * **Por qué está aquí**: Mantiene la regla de "un caso de uso por acción", facilitando la reusabilidad en los ViewModels y la ejecución aislada de pruebas unitarias.
 
 * **`FindItemByIdUseCase.kt`**
-  * **Qué hace**: Representa la acción de consultar los detalles de una cerveza específica pasándole su identificador numérico.
-  * **Por qué está aquí**: Aisla la lógica de obtención del detalle del resto de la aplicación.
+  * **Qué hace**: Caso de uso responsable de recuperar la información detallada de una cerveza específica mediante su ID numérico.
+  * **Por qué está aquí**: Aisla la lógica de consulta del detalle evitando acoplar la UI directamente al repositorio.
 
 ---
 
@@ -112,17 +113,54 @@ Ubicación: `app/src/main/java/com/example/cervezas/`
 
 ---
 
-## 3. Pruebas Unitarias (Unit Tests)
+## 3. Pruebas Automatizadas (Unitarias, UI y End-to-End)
 
-El proyecto incluye pruebas unitarias automatizadas situadas en las carpetas `src/test/` de los módulos correspondientes:
+El proyecto incluye una cobertura completa de pruebas automatizadas documentadas con KDoc:
 
-1. **`usecases/src/test/java/com/example/usecases/GetItemsUseCaseTest.kt`**: Verifica que `GetItemsUseCase` devuelve correctamente la lista de cervezas del repositorio.
-2. **`usecases/src/test/java/com/example/usecases/FindItemByIdUseCaseTest.kt`**: Verifica que `FindItemByIdUseCase` devuelve la cerveza adecuada según su ID.
-3. **`data/src/test/java/com/example/data/ItemRepositoryTest.kt`**: Verifica que `ItemRepository` delega correctamente las llamadas en el `RemoteDataSource`.
+### 3.1 Pruebas Unitarias (Unit Tests)
+Prueban aisladamente las reglas de negocio, repositorios y ViewModels sin necesidad de un emulador.
 
-Comando para ejecutar las pruebas unitarias:
+1. **`usecases/src/test/java/com/example/usecases/GetItemsUseCaseTest.kt`**:
+   * **Qué prueba**: Comprueba que `GetItemsUseCase` recupera la lista de cervezas del repositorio sin alterar los datos.
+2. **`usecases/src/test/java/com/example/usecases/FindItemByIdUseCaseTest.kt`**:
+   * **Qué prueba**: Comprueba que `FindItemByIdUseCase` retorna la cerveza exacta que coincide con el ID.
+3. **`data/src/test/java/com/example/data/ItemRepositoryTest.kt`**:
+   * **Qué prueba**: Verifica que `ItemRepository` delega correctamente la consulta hacia la fuente remota `RemoteDataSource`.
+4. **`app/src/test/java/com/example/cervezas/ui/main/MainViewModelTest.kt`**:
+   * **Qué prueba**: Evalúa que `MainViewModel` emite los estados de la UI (`Loading`, `Content` y `Navigation`) de forma reactiva al buscar o hacer clic.
+5. **`app/src/test/java/com/example/cervezas/ui/detail/DetailViewModelTest.kt`**:
+   * **Qué prueba**: Evalúa que `DetailViewModel` lee el ID de `SavedStateHandle` y emite los datos del detalle a la vista.
+
+Comando para ejecutar todas las pruebas unitarias:
 ```bash
 ./gradlew test
+```
+
+---
+
+### 3.2 Pruebas de Interfaz de Usuario (UI Tests)
+Prueban la renderización y componentes visuales en Android con Espresso y `ActivityScenarioRule`.
+
+1. **`app/src/androidTest/java/com/example/cervezas/ui/main/MainActivityTest.kt`**:
+   * **Qué prueba**: Verifica que `MainActivity` se inicia correctamente y despliega el layout principal con la vista de cuadrícula.
+2. **`app/src/androidTest/java/com/example/cervezas/ui/detail/DetailActivityTest.kt`**:
+   * **Qué prueba**: Verifica que `DetailActivity` procesa el Intent con el extra `ITEM_ID` y muestra la pantalla de detalle.
+
+---
+
+### 3.3 Pruebas de Extremo a Extremo (End-to-End / E2E Tests)
+Simulan el comportamiento real completo de un usuario navegando en la app.
+
+1. **`app/src/androidTest/java/com/example/cervezas/BeerSearchEndToEndTest.kt`**:
+   * **Qué prueba**:
+     1. Despliega la pantalla principal `MainActivity`.
+     2. Abre el buscador del encabezado (`action_search`).
+     3. Escribe un término de búsqueda (`"Punk"`).
+     4. Verifica el filtrado de resultados y la estabilidad del flujo de usuario.
+
+Comando para ejecutar pruebas de UI y E2E (requiere dispositivo o emulador conectado):
+```bash
+./gradlew connectedCheck
 ```
 
 ---
@@ -140,5 +178,6 @@ Comando para ejecutar las pruebas unitarias:
 | **Estado vacío** | ✅ Cumplido | Muestra *"No se ha encontrado nada"* si la búsqueda no arroja resultados |
 | **Arquitectura Limpia** | ✅ Cumplido | Separación en 5 módulos (`:domain`, `:data`, `:usecases`, `:app`, `:testShared`) |
 | **Inyección de dependencias** | ✅ Cumplido | Dagger Hilt en la capa `:app` (`@HiltAndroidApp`, `@HiltViewModel`, `@Inject`) |
-| **Pruebas unitarias** | ✅ Cumplido | 4 tests unitarios en `:usecases` y `:data` ejecutados con JUnit |
-| **Lenguaje Kotlin** | ✅ Cumplido | 100% Kotlin con Corrutinas y Flow/LiveData |
+| **Pruebas unitarias** | ✅ Cumplido | Tests unitarios en `:usecases`, `:data` y `:app` (ViewModels) |
+| **Pruebas de UI y E2E** | ✅ Cumplido | Tests con Espresso en `MainActivityTest`, `DetailActivityTest` y `BeerSearchEndToEndTest` |
+| **Lenguaje Kotlin & KDoc** | ✅ Cumplido | 100% Kotlin con Corrutinas, LiveData y comentarios KDoc en todos los archivos |
