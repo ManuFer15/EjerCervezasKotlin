@@ -45,7 +45,7 @@ class MainViewModelTest {
     @Test
     fun `search updates uiModel with Content state when items exist`() = runTest {
         val fakeDataSource = object : RemoteDataSource {
-            override suspend fun getItems(query: String?): List<Item> = mockedBeerList
+            override suspend fun getItems(page: Int, query: String?): List<Item> = mockedBeerList
             override suspend fun findItemById(id: Int): Item? = null
         }
         val repository = ItemRepository(fakeDataSource)
@@ -63,7 +63,7 @@ class MainViewModelTest {
     @Test
     fun `onItemClicked emits Navigation state with selected beer`() {
         val fakeDataSource = object : RemoteDataSource {
-            override suspend fun getItems(query: String?): List<Item> = emptyList()
+            override suspend fun getItems(page: Int, query: String?): List<Item> = emptyList()
             override suspend fun findItemById(id: Int): Item? = null
         }
         val repository = ItemRepository(fakeDataSource)
@@ -76,5 +76,24 @@ class MainViewModelTest {
         val state = viewModel.uiModel.value
         assertTrue(state is MainViewModel.UiModel.Navigation)
         assertEquals(beer, (state as MainViewModel.UiModel.Navigation).item)
+    }
+
+    @Test
+    fun `search updates uiModel with Error state on exception`() = runTest {
+        val fakeDataSource = object : RemoteDataSource {
+            override suspend fun getItems(page: Int, query: String?): List<Item> {
+                throw RuntimeException("Network error")
+            }
+            override suspend fun findItemById(id: Int): Item? = null
+        }
+        val repository = ItemRepository(fakeDataSource)
+        val getItemsUseCase = GetItemsUseCase(repository)
+        val viewModel = MainViewModel(getItemsUseCase)
+
+        viewModel.search("punk")
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val state = viewModel.uiModel.value
+        assertTrue(state is MainViewModel.UiModel.Error)
     }
 }

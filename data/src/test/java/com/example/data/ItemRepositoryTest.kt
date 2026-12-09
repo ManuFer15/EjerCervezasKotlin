@@ -14,12 +14,12 @@ class ItemRepositoryTest {
     @Test
     fun `getItems delegates call to remoteDataSource`() = runBlocking {
         val fakeDataSource = object : RemoteDataSource {
-            override suspend fun getItems(query: String?): List<Item> = mockedBeerList
+            override suspend fun getItems(page: Int, query: String?): List<Item> = mockedBeerList
             override suspend fun findItemById(id: Int): Item? = mockedItem
         }
         val repository = ItemRepository(fakeDataSource)
 
-        val items = repository.getItems("punk")
+        val items = repository.getItems(1, "punk")
         val item = repository.findItemById(1)
 
         assertEquals(mockedBeerList, items)

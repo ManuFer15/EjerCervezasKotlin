@@ -12,12 +12,13 @@ import com.example.domain.model.Item
 class ItemRepository(private val remoteDataSource: RemoteDataSource) {
 
     /**
-     * Obtiene el listado de cervezas (filtrado o completo).
+     * Obtiene el listado paginado de cervezas (filtrado o completo).
      *
+     * @param page Número de página a consultar.
      * @param query Texto introducido por el usuario para filtrar.
      */
-    suspend fun getItems(query: String? = null): List<Item> =
-        remoteDataSource.getItems(query)
+    suspend fun getItems(page: Int = 1, query: String? = null): List<Item> =
+        remoteDataSource.getItems(page, query)
 
     /**
      * Obtiene los detalles de una cerveza a partir de su ID.

@@ -9,9 +9,9 @@ import com.example.domain.model.Item
  */
 class ServerDataSource : RemoteDataSource {
 
-    override suspend fun getItems(query: String?): List<Item> {
+    override suspend fun getItems(page: Int, query: String?): List<Item> {
         val searchQuery = query?.trim()?.takeIf { it.isNotEmpty() }
-        val dtos = RemoteApi.service.getBeers(page = 1, beerName = searchQuery)
+        val dtos = RemoteApi.service.getBeers(page = page, beerName = searchQuery)
         return dtos.map { it.toDomain() }
     }
 
