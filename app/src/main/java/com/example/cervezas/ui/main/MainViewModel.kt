@@ -13,7 +13,7 @@ import javax.inject.Inject
 
 /**
  * ViewModel para la pantalla principal de listado y búsqueda de cervezas.
- * Gestiona el estado de la UI (Cargando, Contenido y Navegación) emitiéndolo vía LiveData.
+ * Gestiona la paginación, búsqueda por nombre y estados de UI (Loading, Content, Error, Navigation).
  */
 @HiltViewModel
 class MainViewModel @Inject constructor(
@@ -25,7 +25,8 @@ class MainViewModel @Inject constructor(
      */
     sealed class UiModel {
         data object Loading : UiModel()
-        data class Content(val items: List<Item>) : UiModel()
+        data class Content(val items: List<Item>, val isLastPage: Boolean) : UiModel()
+        data class Error(val message: String) : UiModel()
         data class Navigation(val item: Item) : UiModel()
     }
 
@@ -37,6 +38,11 @@ class MainViewModel @Inject constructor(
         }
 
     private var searchJob: Job? = null
+    private val currentItems = mutableListOf<Item>()
+    private var currentPage = 1
+    private var currentQuery: String? = null
+    private var isLastPage = false
+    private var isLoadingPage = false
 
     /** Carga inicial del catálogo. */
     fun refresh() {
@@ -44,19 +50,55 @@ class MainViewModel @Inject constructor(
     }
 
     /**
-     * Ejecuta la búsqueda de cervezas cancelando cualquier petición previa en vuelo.
+     * Ejecuta la búsqueda de cervezas reiniciando la paginación a la página 1.
      *
      * @param query Término escrito por el usuario en el buscador.
      */
     fun search(query: String?) {
         searchJob?.cancel()
+        currentQuery = query
+        currentPage = 1
+        isLastPage = false
+        currentItems.clear()
+
         searchJob = viewModelScope.launch {
             _uiModel.value = UiModel.Loading
+            isLoadingPage = true
             try {
-                val items = getItemsUseCase.invoke(query)
-                _uiModel.value = UiModel.Content(items)
+                val items = getItemsUseCase.invoke(page = currentPage, query = currentQuery)
+                if (items.size < PAGE_SIZE) {
+                    isLastPage = true
+                }
+                currentItems.addAll(items)
+                _uiModel.value = UiModel.Content(currentItems.toList(), isLastPage = isLastPage)
+            } catch (e: Exception) {
+                _uiModel.value = UiModel.Error("Error al conectar con el servidor: ${e.localizedMessage ?: "Comprueba tu conexión"}")
+            } finally {
+                isLoadingPage = false
+            }
+        }
+    }
+
+    /**
+     * Carga la siguiente página del catálogo al hacer scroll si aún quedan elementos disponibles.
+     */
+    fun loadNextPage() {
+        if (isLoadingPage || isLastPage) return
+
+        viewModelScope.launch {
+            isLoadingPage = true
+            currentPage++
+            try {
+                val newItems = getItemsUseCase.invoke(page = currentPage, query = currentQuery)
+                if (newItems.size < PAGE_SIZE) {
+                    isLastPage = true
+                }
+                currentItems.addAll(newItems)
+                _uiModel.value = UiModel.Content(currentItems.toList(), isLastPage = isLastPage)
             } catch (_: Exception) {
-                _uiModel.value = UiModel.Content(emptyList())
+                isLastPage = true
+            } finally {
+                isLoadingPage = false
             }
         }
     }
@@ -66,5 +108,9 @@ class MainViewModel @Inject constructor(
      */
     fun onItemClicked(item: Item) {
         _uiModel.value = UiModel.Navigation(item)
+    }
+
+    companion object {
+        private const val PAGE_SIZE = 30
     }
 }

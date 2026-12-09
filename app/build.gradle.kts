@@ -46,7 +46,6 @@ dependencies {
     implementation(project(":domain"))
     implementation(project(":data"))
     implementation(project(":usecases"))
-    implementation(project(":testShared"))
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
@@ -64,6 +63,12 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.material)
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.androidx.archcore.testing)
+    testImplementation(project(":testShared"))
+
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.test.rules)
+    androidTestImplementation(project(":testShared"))
 }

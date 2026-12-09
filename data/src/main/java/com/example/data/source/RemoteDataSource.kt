@@ -8,12 +8,13 @@ import com.example.domain.model.Item
  */
 interface RemoteDataSource {
     /**
-     * Obtiene una lista de cervezas desde la fuente remota, opcionalmente filtradas por nombre.
+     * Obtiene una lista de cervezas desde la fuente remota con paginación y búsqueda opcional.
      *
+     * @param page Número de página a consultar (por defecto 1).
      * @param query Término de búsqueda opcional para filtrar cervezas por nombre.
      * @return Lista de modelos de dominio [Item].
      */
-    suspend fun getItems(query: String? = null): List<Item>
+    suspend fun getItems(page: Int = 1, query: String? = null): List<Item>
 
     /**
      * Busca una cerveza específica mediante su ID único.

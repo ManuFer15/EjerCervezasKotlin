@@ -13,13 +13,13 @@ class GetItemsUseCaseTest {
     @Test
     fun `invoke calls repository getItems and returns beer list`() = runBlocking {
         val fakeDataSource = object : RemoteDataSource {
-            override suspend fun getItems(query: String?): List<Item> = mockedBeerList
+            override suspend fun getItems(page: Int, query: String?): List<Item> = mockedBeerList
             override suspend fun findItemById(id: Int): Item? = null
         }
         val repository = ItemRepository(fakeDataSource)
         val useCase = GetItemsUseCase(repository)
 
-        val result = useCase.invoke()
+        val result = useCase.invoke(1)
 
         assertEquals(mockedBeerList, result)
         assertEquals(2, result.size)

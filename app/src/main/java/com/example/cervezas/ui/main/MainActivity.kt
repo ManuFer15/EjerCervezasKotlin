@@ -4,10 +4,12 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.Menu
 import android.view.View
+import android.widget.Toast
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SearchView
 import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import com.example.cervezas.R
 import com.example.cervezas.databinding.ActivityMainBinding
 import com.example.cervezas.ui.detail.DetailActivity
@@ -32,8 +34,24 @@ class MainActivity : AppCompatActivity() {
             mainViewModel.onItemClicked(beer)
         }
 
-        binding.recycler.layoutManager = GridLayoutManager(this, 3)
+        val layoutManager = GridLayoutManager(this, 3)
+        binding.recycler.layoutManager = layoutManager
         binding.recycler.adapter = adapter
+
+        binding.recycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                super.onScrolled(recyclerView, dx, dy)
+                if (dy > 0) {
+                    val visibleItemCount = layoutManager.childCount
+                    val totalItemCount = layoutManager.itemCount
+                    val firstVisibleItemPosition = layoutManager.findFirstVisibleItemPosition()
+
+                    if (visibleItemCount + firstVisibleItemPosition >= totalItemCount - 6) {
+                        mainViewModel.loadNextPage()
+                    }
+                }
+            }
+        })
 
         mainViewModel.uiModel.observe(this) { model ->
             when (model) {
@@ -52,6 +70,12 @@ class MainActivity : AppCompatActivity() {
                         binding.recycler.visibility = View.VISIBLE
                         adapter.submitList(model.items)
                     }
+                }
+                is MainViewModel.UiModel.Error -> {
+                    binding.progress.visibility = View.GONE
+                    binding.recycler.visibility = View.GONE
+                    binding.emptyView.visibility = View.GONE
+                    Toast.makeText(this, model.message, Toast.LENGTH_LONG).show()
                 }
                 is MainViewModel.UiModel.Navigation -> {
                     binding.progress.visibility = View.GONE
